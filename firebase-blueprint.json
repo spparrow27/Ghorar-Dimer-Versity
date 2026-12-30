@@ -1,0 +1,315 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Trusted marker document designating a campus moderator account.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "grantedAt"]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Private PII profile strictly restricted to owner or admin.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "username": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "updatedAt"]
+    },
+    "RegisteredUser": {
+      "title": "RegisteredUser",
+      "description": "Admin-readable admission and login directory recording student sign-ins and campus profiles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "nickname": { "type": "string", "maxLength": 50 },
+        "department": { "type": "string", "maxLength": 40 },
+        "campusTitle": { "type": "string", "maxLength": 60 },
+        "username": { "type": "string", "maxLength": 40 },
+        "phone": { "type": "string", "maxLength": 24 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "updatedAt"]
+    },
+    "Billboard": {
+      "title": "Billboard",
+      "description": "A free student billboard takeover entry requiring admin approval before public display.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "nickname": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "funnyTitle": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "caption": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "imageUrl": { "type": "string", "maxLength": 160000 },
+        "socialUrl": { "type": "string", "maxLength": 200 },
+        "durationHours": { "type": "number", "enum": [24, 72, 168] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "likesCount": { "type": "number" },
+        "laughCount": { "type": "number" },
+        "fireCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "approvedAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId",
+        "nickname",
+        "department",
+        "funnyTitle",
+        "caption",
+        "imageUrl",
+        "socialUrl",
+        "durationHours",
+        "status",
+        "likesCount",
+        "laughCount",
+        "fireCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BillboardReaction": {
+      "title": "BillboardReaction",
+      "description": "Tracks a user's reaction on a billboard.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["like", "laugh", "fire"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "createdAt"]
+    },
+    "Roast": {
+      "title": "Roast",
+      "description": "A campus meme or roast post on the Roast Wall.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "department": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "caption": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "imageUrl": { "type": "string", "maxLength": 160000 },
+        "likesCount": { "type": "number" },
+        "laughCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "authorId",
+        "authorName",
+        "department",
+        "caption",
+        "imageUrl",
+        "likesCount",
+        "laughCount",
+        "commentsCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoastComment": {
+      "title": "RoastComment",
+      "description": "Comment on a Campus Roast Wall entry.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 50 },
+        "text": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "text", "createdAt"]
+    },
+    "RoastReaction": {
+      "title": "RoastReaction",
+      "description": "Reaction on a Campus Roast Wall entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["like", "laugh"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "createdAt"]
+    },
+    "Confession": {
+      "title": "Confession",
+      "description": "Anonymous funny campus confession moderated by admin before public display.",
+      "type": "object",
+      "properties": {
+        "submitterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": {
+          "type": "string",
+          "enum": ["Crush Confession", "Friendship", "Campus Secrets", "Funny Love Stories", "Teacher Appreciation"]
+        },
+        "content": { "type": "string", "minLength": 5, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["submitterId", "category", "content", "status", "likesCount", "createdAt", "updatedAt"]
+    },
+    "ConfessionReaction": {
+      "title": "ConfessionReaction",
+      "description": "Tracks a user's upvote on an approved confession.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "createdAt"]
+    },
+    "WarVote": {
+      "title": "WarVote",
+      "description": "One vote per user per Department War question.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questionId": { "type": "string", "enum": ["laziest", "best_memes", "most_legends"] },
+        "department": { "type": "string", "enum": ["AMT", "FDT", "TE", "CSE", "BBA", "EEE", "English", "Law", "Architecture", "ME", "CE", "NAME", "Bangla", "JMS", "GED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "questionId", "department", "createdAt"]
+    },
+    "WarTally": {
+      "title": "WarTally",
+      "description": "Aggregate department vote counts per Department War question.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string", "enum": ["laziest", "best_memes", "most_legends"] },
+        "AMT": { "type": "number" },
+        "FDT": { "type": "number" },
+        "TE": { "type": "number" },
+        "CSE": { "type": "number" },
+        "BBA": { "type": "number" },
+        "EEE": { "type": "number" },
+        "English": { "type": "number" },
+        "Law": { "type": "number" },
+        "Pharmacy": { "type": "number" },
+        "Architecture": { "type": "number" },
+        "ME": { "type": "number" },
+        "CE": { "type": "number" },
+        "NAME": { "type": "number" },
+        "Bangla": { "type": "number" },
+        "JMS": { "type": "number" },
+        "GED": { "type": "number" },
+        "totalVotes": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "CSE", "BBA", "EEE", "English", "Law", "Pharmacy", "Architecture", "totalVotes", "updatedAt"]
+    },
+    "CampusSiteConfig": {
+      "title": "CampusSiteConfig",
+      "description": "Public site configuration such as hero campus photo override and announcement notice.",
+      "type": "object",
+      "properties": {
+        "heroImageUrl": { "type": "string", "maxLength": 160000 },
+        "announcement": { "type": "string", "maxLength": 180 },
+        "seeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroImageUrl", "announcement", "seeded", "updatedAt"]
+    },
+    "DeveloperConfig": {
+      "title": "DeveloperConfig",
+      "description": "Public funny developer card profile configured exclusively from the standalone admin panel.",
+      "type": "object",
+      "properties": {
+        "sectionTitle": { "type": "string", "maxLength": 100 },
+        "name": { "type": "string", "maxLength": 80 },
+        "department": { "type": "string", "maxLength": 80 },
+        "section": { "type": "string", "maxLength": 40 },
+        "studentId": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "maxLength": 420 },
+        "phoneNote": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "socialLabel": { "type": "string", "maxLength": 60 },
+        "socialUrl": { "type": "string", "maxLength": 200 },
+        "photoUrl": { "type": "string", "maxLength": 160000 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "sectionTitle",
+        "name",
+        "department",
+        "section",
+        "studentId",
+        "description",
+        "phoneNote",
+        "email",
+        "socialLabel",
+        "socialUrl",
+        "photoUrl",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Trusted admin role marker documents."
+    },
+    "/users/{uid}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Private PII profile strictly restricted to owner or admin."
+    },
+    "/registeredUsers/{uid}": {
+      "schema": { "$ref": "#/entities/RegisteredUser" },
+      "description": "Admin-only directory of registered/admitted students."
+    },
+    "/billboards/{billboardId}": {
+      "schema": { "$ref": "#/entities/Billboard" },
+      "description": "Campus billboard takeover submissions and approved gallery."
+    },
+    "/billboards/{billboardId}/reactions/{userId}": {
+      "schema": { "$ref": "#/entities/BillboardReaction" },
+      "description": "Per-user reactions on a billboard entry."
+    },
+    "/roasts/{roastId}": {
+      "schema": { "$ref": "#/entities/Roast" },
+      "description": "Campus Roast Wall posts and meme uploads."
+    },
+    "/roasts/{roastId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/RoastComment" },
+      "description": "Comments on Roast Wall posts."
+    },
+    "/roasts/{roastId}/reactions/{userId}": {
+      "schema": { "$ref": "#/entities/RoastReaction" },
+      "description": "Per-user reactions on Roast Wall posts."
+    },
+    "/confessions/{confessionId}": {
+      "schema": { "$ref": "#/entities/Confession" },
+      "description": "Anonymous campus confessions moderated before publishing."
+    },
+    "/confessions/{confessionId}/reactions/{userId}": {
+      "schema": { "$ref": "#/entities/ConfessionReaction" },
+      "description": "Per-user upvote records for approved confessions."
+    },
+    "/warVotes/{voteId}": {
+      "schema": { "$ref": "#/entities/WarVote" },
+      "description": "Individual Department War votes (deterministic ID: questionId_uid)."
+    },
+    "/warTallies/{questionId}": {
+      "schema": { "$ref": "#/entities/WarTally" },
+      "description": "Public aggregate vote totals for Department War questions."
+    },
+    "/campusConfig/{configId}": {
+      "schema": { "$ref": "#/entities/CampusSiteConfig" },
+      "description": "Site-level campus hero image, notice ('site'), and funny developer card ('developer') configuration."
+    }
+  }
+}

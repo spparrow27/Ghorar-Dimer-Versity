@@ -1,0 +1,121 @@
+@import "tailwindcss";
+
+@theme {
+  --color-campus-purple: #6D28D9;
+  --color-campus-purple-dark: #5B21B6;
+  --color-campus-navy: #0B1020;
+  --color-campus-slate: #111827;
+  --color-campus-yellow: #FACC15;
+  --color-campus-pink: #F472B6;
+  --color-campus-mist: #F3F4F6;
+
+  --font-bn: "Hind Siliguri", system-ui, -apple-system, sans-serif;
+  --font-display: "Bricolage Grotesque", "Hind Siliguri", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-bn);
+    background-color: #0B1020;
+    color: #FFFFFF;
+  }
+
+  body {
+    overflow-x: hidden;
+    font-family: var(--font-bn);
+  }
+
+  ::selection {
+    background-color: #FACC15;
+    color: #111827;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle halftone texture for university billboard frame */
+.billboard-grid-bg {
+  background-image:
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.paper-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(17, 24, 39, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 24, 39, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Weathered steel-blue signboard plate */
+.wanted-steel-board {
+  background-color: #234763;
+  background-image:
+    radial-gradient(ellipse at 20% 15%, rgba(125, 180, 215, 0.22), transparent 55%),
+    radial-gradient(ellipse at 85% 85%, rgba(12, 24, 36, 0.55), transparent 60%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 4px
+    );
+}
+
+/* Aged torn parchment poster paper */
+.wanted-parchment {
+  background-color: #efe6cd;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(168, 128, 52, 0.16) 0%, transparent 18%),
+    radial-gradient(circle at 86% 24%, rgba(145, 108, 42, 0.14) 0%, transparent 16%),
+    radial-gradient(circle at 74% 78%, rgba(155, 118, 46, 0.17) 0%, transparent 20%),
+    radial-gradient(circle at 26% 86%, rgba(140, 105, 38, 0.12) 0%, transparent 18%),
+    linear-gradient(160deg, #f5eedb 0%, #eadec2 52%, #dfd0ab 100%);
+  clip-path: polygon(
+    0% 1%, 4% 0%, 10% 1.2%, 18% 0.2%, 27% 0.9%, 36% 0%, 45% 1.1%, 56% 0.2%,
+    65% 0.9%, 75% 0%, 84% 1%, 92% 0.2%, 99% 0.8%, 100% 6%, 99.1% 16%,
+    100% 28%, 99.3% 41%, 100% 54%, 99% 68%, 100% 82%, 99.2% 94%, 100% 99%,
+    94% 100%, 86% 98.8%, 77% 100%, 66% 99.1%, 55% 100%, 43% 98.9%, 32% 100%,
+    21% 99%, 11% 100%, 3% 98.9%, 0% 99.5%, 0.9% 88%, 0% 74%, 0.8% 58%,
+    0% 44%, 0.9% 30%, 0% 14%
+  );
+}
+
+/* Rusted metal bar / lamps */
+.wanted-rust {
+  background-color: #6b3f2b;
+  background-image:
+    radial-gradient(circle at 20% 40%, #9b5a34 0%, transparent 35%),
+    radial-gradient(circle at 70% 60%, #422217 0%, transparent 40%),
+    linear-gradient(180deg, #7c4830 0%, #4b281b 100%);
+}
+
+/* Screw bolt head */
+.wanted-bolt {
+  background: radial-gradient(circle at 35% 30%, #f1f5f9 0%, #94a3b8 55%, #475569 100%);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.7), 0 2px 4px rgba(0, 0, 0, 0.5);
+}
+
+/* Police tape banner */
+.police-tape {
+  background: #facc15;
+  color: #111827;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
+  border-top: 2px solid #111827;
+  border-bottom: 2px solid #111827;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

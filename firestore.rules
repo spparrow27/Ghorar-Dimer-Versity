@@ -1,0 +1,581 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ── Primitive Helpers ──────────────────────────────────────────────
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'shadow.spinner07@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidImageUrl(val) {
+      return val is string && val.size() <= 160000 && (
+        val == '' ||
+        val.matches('^https://.+') ||
+        val.matches('^/src/assets/images/.+') ||
+        val.matches('^/assets/aistudio/.+') ||
+        val.matches('^data:image/(jpeg|jpg|png|webp);base64,.+')
+      );
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string && val.size() <= 200 && (
+        val == '' || val.matches('^https://.+')
+      );
+    }
+
+    function isValidDept(val) {
+      return val in ['AMT', 'FDT', 'TE', 'CSE', 'BBA', 'EEE', 'English', 'Law', 'Architecture', 'ME', 'CE', 'NAME', 'Bangla', 'JMS', 'GED'];
+    }
+
+    function isValidCount(val) {
+      return val is int && val >= 0 && val <= 1000000;
+    }
+
+    function isSingleIncrement(field) {
+      return incoming()[field] == existing()[field] + 1;
+    }
+
+    function isSingleIncrementOptional(field) {
+      return (! (field in existing()) && incoming()[field] == 1)
+        || ((field in existing()) && incoming()[field] == existing()[field] + 1);
+    }
+
+    // ── Validation Blueprints ──────────────────────────────────────────
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'grantedAt'])
+        && data.keys().hasOnly(['uid', 'grantedAt'])
+        && isValidId(data.uid)
+        && data.grantedAt is timestamp;
+    }
+
+    function isValidUserPrivateProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'username', 'phone', 'updatedAt'])
+        && data.uid == uid
+        && data.email is string && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('username' in data) || (data.username is string && data.username.size() <= 40))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidRegisteredUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'nickname', 'department', 'campusTitle', 'username', 'phone', 'updatedAt'
+        ])
+        && data.uid == uid
+        && data.email is string && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 50))
+        && (!('department' in data) || (data.department is string && data.department.size() <= 40))
+        && (!('campusTitle' in data) || (data.campusTitle is string && data.campusTitle.size() <= 60))
+        && (!('username' in data) || (data.username is string && data.username.size() <= 40))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 24))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidBillboard(data) {
+      return data.keys().hasAll([
+          'ownerId', 'nickname', 'department', 'funnyTitle', 'caption',
+          'imageUrl', 'socialUrl', 'durationHours', 'status',
+          'likesCount', 'laughCount', 'fireCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'nickname', 'department', 'funnyTitle', 'caption',
+          'imageUrl', 'socialUrl', 'durationHours', 'status',
+          'likesCount', 'laughCount', 'fireCount', 'createdAt', 'updatedAt',
+          'approvedAt', 'expiresAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.nickname is string && data.nickname.size() >= 1 && data.nickname.size() <= 50
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 40
+        && data.funnyTitle is string && data.funnyTitle.size() >= 1 && data.funnyTitle.size() <= 60
+        && data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 240
+        && isValidImageUrl(data.imageUrl)
+        && isValidOptionalUrl(data.socialUrl)
+        && data.durationHours in [24, 72, 168]
+        && data.status in ['pending', 'approved', 'rejected']
+        && isValidCount(data.likesCount)
+        && isValidCount(data.laughCount)
+        && isValidCount(data.fireCount)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('approvedAt' in data) || data.approvedAt == null || data.approvedAt is timestamp)
+        && (!('expiresAt' in data) || data.expiresAt == null || data.expiresAt is timestamp);
+    }
+
+    function isValidBillboardReaction(data, uid) {
+      return data.keys().hasAll(['userId', 'type', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'type', 'createdAt'])
+        && data.userId == uid
+        && data.type in ['like', 'laugh', 'fire']
+        && data.createdAt == request.time;
+    }
+
+    function isValidRoast(data) {
+      return data.keys().hasAll([
+          'authorId', 'authorName', 'department', 'caption', 'imageUrl',
+          'likesCount', 'laughCount', 'commentsCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'authorId', 'authorName', 'department', 'caption', 'imageUrl',
+          'likesCount', 'laughCount', 'commentsCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50
+        && data.department is string && data.department.size() >= 1 && data.department.size() <= 40
+        && data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 280
+        && isValidImageUrl(data.imageUrl)
+        && isValidCount(data.likesCount)
+        && isValidCount(data.laughCount)
+        && isValidCount(data.commentsCount)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoastComment(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'text', 'createdAt'])
+        && data.keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt'])
+        && isValidId(data.authorId)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 50
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 240
+        && data.createdAt == request.time;
+    }
+
+    function isValidRoastReaction(data, uid) {
+      return data.keys().hasAll(['userId', 'type', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'type', 'createdAt'])
+        && data.userId == uid
+        && data.type in ['like', 'laugh']
+        && data.createdAt == request.time;
+    }
+
+    function isValidConfession(data) {
+      return data.keys().hasAll(['submitterId', 'category', 'content', 'status', 'likesCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['submitterId', 'category', 'content', 'status', 'likesCount', 'createdAt', 'updatedAt'])
+        && isValidId(data.submitterId)
+        && data.category in ['Crush Confession', 'Friendship', 'Campus Secrets', 'Funny Love Stories', 'Teacher Appreciation']
+        && data.content is string && data.content.size() >= 5 && data.content.size() <= 500
+        && data.status in ['pending', 'approved', 'rejected']
+        && isValidCount(data.likesCount)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConfessionReaction(data, uid) {
+      return data.keys().hasAll(['userId', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'createdAt'])
+        && data.userId == uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidWarVote(data, voteId) {
+      return data.keys().hasAll(['userId', 'questionId', 'department', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'questionId', 'department', 'createdAt'])
+        && isValidId(data.userId)
+        && data.questionId in ['laziest', 'best_memes', 'most_legends']
+        && isValidDept(data.department)
+        && voteId == data.questionId + '_' + data.userId
+        && data.createdAt == request.time;
+    }
+
+    function isValidWarTally(data, questionId) {
+      return data.keys().hasAll([
+          'questionId', 'CSE', 'BBA', 'EEE', 'English', 'Law', 'Architecture', 'totalVotes', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'questionId', 'AMT', 'FDT', 'TE', 'CSE', 'BBA', 'EEE', 'English', 'Law', 'Pharmacy', 'Architecture',
+          'ME', 'CE', 'NAME', 'Bangla', 'JMS', 'GED', 'totalVotes', 'updatedAt'
+        ])
+        && data.questionId == questionId
+        && data.questionId in ['laziest', 'best_memes', 'most_legends']
+        && (!('AMT' in data) || isValidCount(data.AMT))
+        && (!('FDT' in data) || isValidCount(data.FDT))
+        && (!('TE' in data) || isValidCount(data.TE))
+        && (!('Pharmacy' in data) || isValidCount(data.Pharmacy))
+        && (!('ME' in data) || isValidCount(data.ME))
+        && (!('CE' in data) || isValidCount(data.CE))
+        && (!('NAME' in data) || isValidCount(data.NAME))
+        && (!('Bangla' in data) || isValidCount(data.Bangla))
+        && (!('JMS' in data) || isValidCount(data.JMS))
+        && (!('GED' in data) || isValidCount(data.GED))
+        && isValidCount(data.CSE)
+        && isValidCount(data.BBA)
+        && isValidCount(data.EEE)
+        && isValidCount(data.English)
+        && isValidCount(data.Law)
+        && isValidCount(data.Architecture)
+        && isValidCount(data.totalVotes)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCampusConfig(data) {
+      return data.keys().hasAll(['heroImageUrl', 'announcement', 'seeded', 'updatedAt'])
+        && data.keys().hasOnly([
+          'heroImageUrl', 'announcement', 'seeded', 'updatedAt',
+          'heroBadge', 'heroTitle', 'heroSubtitle', 'heroQuote',
+          'warHeadline', 'warSubtext',
+          'allowTakeover', 'allowRoasts', 'allowConfessions', 'allowWarVoting',
+          'showHallOfFame', 'showRoasts', 'showConfessions', 'showWar', 'showDeveloper',
+          'maintenanceMode', 'maintenanceMessage'
+        ])
+        && isValidImageUrl(data.heroImageUrl)
+        && data.announcement is string && data.announcement.size() <= 180
+        && data.seeded is bool
+        && (!('heroBadge' in data) || (data.heroBadge is string && data.heroBadge.size() <= 80))
+        && (!('heroTitle' in data) || (data.heroTitle is string && data.heroTitle.size() <= 100))
+        && (!('heroSubtitle' in data) || (data.heroSubtitle is string && data.heroSubtitle.size() <= 180))
+        && (!('heroQuote' in data) || (data.heroQuote is string && data.heroQuote.size() <= 180))
+        && (!('warHeadline' in data) || (data.warHeadline is string && data.warHeadline.size() <= 120))
+        && (!('warSubtext' in data) || (data.warSubtext is string && data.warSubtext.size() <= 260))
+        && (!('allowTakeover' in data) || data.allowTakeover is bool)
+        && (!('allowRoasts' in data) || data.allowRoasts is bool)
+        && (!('allowConfessions' in data) || data.allowConfessions is bool)
+        && (!('allowWarVoting' in data) || data.allowWarVoting is bool)
+        && (!('showHallOfFame' in data) || data.showHallOfFame is bool)
+        && (!('showRoasts' in data) || data.showRoasts is bool)
+        && (!('showConfessions' in data) || data.showConfessions is bool)
+        && (!('showWar' in data) || data.showWar is bool)
+        && (!('showDeveloper' in data) || data.showDeveloper is bool)
+        && (!('maintenanceMode' in data) || data.maintenanceMode is bool)
+        && (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 240))
+        && data.updatedAt == request.time;
+    }
+
+    function isValidDeveloperConfig(data) {
+      return data.keys().hasAll([
+          'sectionTitle', 'name', 'department', 'section', 'studentId',
+          'description', 'phoneNote', 'email', 'socialLabel', 'socialUrl',
+          'photoUrl', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'sectionTitle', 'name', 'department', 'section', 'studentId',
+          'description', 'phoneNote', 'email', 'socialLabel', 'socialUrl',
+          'photoUrl', 'updatedAt'
+        ])
+        && data.sectionTitle is string && data.sectionTitle.size() <= 100
+        && data.name is string && data.name.size() <= 80
+        && data.department is string && data.department.size() <= 80
+        && data.section is string && data.section.size() <= 40
+        && data.studentId is string && data.studentId.size() <= 40
+        && data.description is string && data.description.size() <= 420
+        && data.phoneNote is string && data.phoneNote.size() <= 160
+        && data.email is string && data.email.size() <= 160
+        && data.socialLabel is string && data.socialLabel.size() <= 60
+        && isValidOptionalUrl(data.socialUrl)
+        && isValidImageUrl(data.photoUrl)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidIdeaContributorConfig(data) {
+      return data.keys().hasAll([
+          'badge', 'roleTag', 'name', 'department', 'studentId',
+          'description', 'funnyNote', 'photoUrl', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'badge', 'roleTag', 'name', 'department', 'studentId',
+          'description', 'funnyNote', 'photoUrl', 'updatedAt'
+        ])
+        && data.badge is string && data.badge.size() <= 80
+        && data.roleTag is string && data.roleTag.size() <= 80
+        && data.name is string && data.name.size() <= 80
+        && data.department is string && data.department.size() <= 100
+        && data.studentId is string && data.studentId.size() <= 40
+        && data.description is string && data.description.size() <= 420
+        && data.funnyNote is string && data.funnyNote.size() <= 180
+        && isValidImageUrl(data.photoUrl)
+        && data.updatedAt == request.time;
+    }
+
+    // ── /admins ────────────────────────────────────────────────────────
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow create, update: if isValidId(uid) && isAdmin() && isValidAdminRole(incoming());
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // ── /users/{uid}/private/{docId} (PII Isolation) ───────────────────
+    match /users/{uid}/private/{docId} {
+      allow get: if isValidId(uid) && isValidId(docId) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow create, update: if isValidId(uid) && docId == 'profile'
+        && isSignedIn() && request.auth.uid == uid
+        && isValidUserPrivateProfile(incoming(), uid);
+      allow delete: if isValidId(uid) && isValidId(docId) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+    }
+
+    // ── /registeredUsers/{uid} (Admin-only directory for standalone panel)
+    match /registeredUsers/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isSignedIn() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create, update: if isValidId(uid)
+        && isSignedIn() && request.auth.uid == uid
+        && isValidRegisteredUser(incoming(), uid);
+      allow delete: if isValidId(uid) && isAdmin();
+    }
+
+    // ── /billboards ────────────────────────────────────────────────────
+    match /billboards/{billboardId} {
+      allow get: if isValidId(billboardId) && (
+        existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+      allow list: if (
+        existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid)
+      );
+
+      allow create: if isValidId(billboardId) && isSignedIn() && isValidBillboard(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().ownerId == request.auth.uid
+        && (
+          isAdmin() ||
+          (
+            incoming().status == 'approved' &&
+            incoming().likesCount == 0 &&
+            incoming().laughCount == 0 &&
+            incoming().fireCount == 0 &&
+            (!('approvedAt' in incoming()) || incoming().approvedAt == request.time)
+          )
+        );
+
+      allow update: if isValidId(billboardId) && isSignedIn() && isValidBillboard(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'approved' &&
+            existsAfter(/databases/$(database)/documents/billboards/$(billboardId)/reactions/$(request.auth.uid)) &&
+            !exists(/databases/$(database)/documents/billboards/$(billboardId)/reactions/$(request.auth.uid)) &&
+            (
+              (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) && isSingleIncrement('likesCount')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['laughCount', 'updatedAt']) && isSingleIncrement('laughCount')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['fireCount', 'updatedAt']) && isSingleIncrement('fireCount'))
+            )
+          )
+        );
+
+      allow delete: if isValidId(billboardId) && (
+        isAdmin() ||
+        (isSignedIn() && existing().ownerId == request.auth.uid && existing().status == 'pending')
+      );
+
+      match /reactions/{userId} {
+        allow get: if isValidId(billboardId) && isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+        allow create: if isValidId(billboardId) && isValidId(userId)
+          && isSignedIn() && request.auth.uid == userId
+          && isValidBillboardReaction(incoming(), userId)
+          && exists(/databases/$(database)/documents/billboards/$(billboardId))
+          && get(/databases/$(database)/documents/billboards/$(billboardId)).data.status == 'approved';
+        allow update, delete: if false;
+      }
+    }
+
+    // ── /roasts ────────────────────────────────────────────────────────
+    match /roasts/{roastId} {
+      allow get: if isValidId(roastId);
+      allow list: if resource.data.likesCount >= 0;
+
+      allow create: if isValidId(roastId) && isSignedIn() && isValidRoast(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().likesCount == 0 && incoming().laughCount == 0 && incoming().commentsCount == 0)
+        );
+
+      allow update: if isValidId(roastId) && isSignedIn() && isValidRoast(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existsAfter(/databases/$(database)/documents/roasts/$(roastId)/reactions/$(request.auth.uid)) &&
+            !exists(/databases/$(database)/documents/roasts/$(roastId)/reactions/$(request.auth.uid)) &&
+            (
+              (incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) && isSingleIncrement('likesCount')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['laughCount', 'updatedAt']) && isSingleIncrement('laughCount'))
+            )
+          ) ||
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+            isSingleIncrement('commentsCount')
+          )
+        );
+
+      allow delete: if isValidId(roastId) && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+
+      match /comments/{commentId} {
+        allow get: if isValidId(roastId) && isValidId(commentId);
+        allow list: if resource.data.createdAt is timestamp;
+        allow create: if isValidId(roastId) && isValidId(commentId)
+          && isSignedIn() && isValidRoastComment(incoming())
+          && incoming().authorId == request.auth.uid
+          && exists(/databases/$(database)/documents/roasts/$(roastId));
+        allow delete: if isValidId(roastId) && isValidId(commentId)
+          && (isAdmin() || (isSignedIn() && existing().authorId == request.auth.uid));
+      }
+
+      match /reactions/{userId} {
+        allow get: if isValidId(roastId) && isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+        allow create: if isValidId(roastId) && isValidId(userId)
+          && isSignedIn() && request.auth.uid == userId
+          && isValidRoastReaction(incoming(), userId)
+          && exists(/databases/$(database)/documents/roasts/$(roastId));
+        allow update, delete: if false;
+      }
+    }
+
+    // ── /confessions ───────────────────────────────────────────────────
+    match /confessions/{confessionId} {
+      allow get: if isValidId(confessionId) && (
+        existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().submitterId == request.auth.uid)
+      );
+      allow list: if (
+        existing().status == 'approved' ||
+        isAdmin() ||
+        (isSignedIn() && existing().submitterId == request.auth.uid)
+      );
+
+      allow create: if isValidId(confessionId) && isSignedIn() && isValidConfession(incoming())
+        && incoming().submitterId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (incoming().status == 'approved' && incoming().likesCount == 0)
+        );
+
+      allow update: if isValidId(confessionId) && isSignedIn() && isValidConfession(incoming())
+        && incoming().submitterId == existing().submitterId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            existing().status == 'approved' &&
+            existsAfter(/databases/$(database)/documents/confessions/$(confessionId)/reactions/$(request.auth.uid)) &&
+            !exists(/databases/$(database)/documents/confessions/$(confessionId)/reactions/$(request.auth.uid)) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            isSingleIncrement('likesCount')
+          )
+        );
+
+      allow delete: if isValidId(confessionId) && isAdmin();
+
+      match /reactions/{userId} {
+        allow get: if isValidId(confessionId) && isValidId(userId) && isSignedIn() && request.auth.uid == userId;
+        allow create: if isValidId(confessionId) && isValidId(userId)
+          && isSignedIn() && request.auth.uid == userId
+          && isValidConfessionReaction(incoming(), userId)
+          && exists(/databases/$(database)/documents/confessions/$(confessionId))
+          && get(/databases/$(database)/documents/confessions/$(confessionId)).data.status == 'approved';
+        allow update, delete: if false;
+      }
+    }
+
+    // ── /warVotes ──────────────────────────────────────────────────────
+    match /warVotes/{voteId} {
+      allow get: if isValidId(voteId) && isSignedIn() && (
+        voteId == 'laziest_' + request.auth.uid ||
+        voteId == 'best_memes_' + request.auth.uid ||
+        voteId == 'most_legends_' + request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(voteId) && isSignedIn()
+        && isValidWarVote(incoming(), voteId)
+        && incoming().userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    // ── /warTallies ────────────────────────────────────────────────────
+    match /warTallies/{questionId} {
+      allow get: if isValidId(questionId);
+      allow list: if resource.data.totalVotes >= 0;
+      allow create: if isValidId(questionId) && isAdmin() && isValidWarTally(incoming(), questionId)
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(questionId) && isSignedIn() && isValidWarTally(incoming(), questionId)
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            !exists(/databases/$(database)/documents/warVotes/$(questionId + '_' + request.auth.uid)) &&
+            existsAfter(/databases/$(database)/documents/warVotes/$(questionId + '_' + request.auth.uid)) &&
+            isSingleIncrement('totalVotes') &&
+            (
+              (incoming().diff(existing()).affectedKeys().hasOnly(['AMT', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('AMT')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['FDT', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('FDT')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['TE', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('TE')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['CSE', 'totalVotes', 'updatedAt']) && isSingleIncrement('CSE')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['BBA', 'totalVotes', 'updatedAt']) && isSingleIncrement('BBA')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['EEE', 'totalVotes', 'updatedAt']) && isSingleIncrement('EEE')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['English', 'totalVotes', 'updatedAt']) && isSingleIncrement('English')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['Law', 'totalVotes', 'updatedAt']) && isSingleIncrement('Law')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['Architecture', 'totalVotes', 'updatedAt']) && isSingleIncrement('Architecture')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['ME', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('ME')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['CE', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('CE')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['NAME', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('NAME')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['Bangla', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('Bangla')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['JMS', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('JMS')) ||
+              (incoming().diff(existing()).affectedKeys().hasOnly(['GED', 'totalVotes', 'updatedAt']) && isSingleIncrementOptional('GED'))
+            )
+          )
+        );
+      allow delete: if false;
+    }
+
+    // ── /campusConfig ──────────────────────────────────────────────────
+    match /campusConfig/{configId} {
+      allow get: if isValidId(configId) && (
+        configId == 'site' ||
+        configId == 'developer' ||
+        configId == 'ideaContributor'
+      );
+      allow create, update: if isValidId(configId) && isAdmin() && (
+        (configId == 'site' && isValidCampusConfig(incoming())) ||
+        (configId == 'developer' && isValidDeveloperConfig(incoming())) ||
+        (configId == 'ideaContributor' && isValidIdeaContributorConfig(incoming()))
+      );
+      allow delete: if false;
+    }
+  }
+}

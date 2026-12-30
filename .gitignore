@@ -1,0 +1,14 @@
+node_modules/
+admin-site/node_modules/
+build/
+dist/
+admin-site/dist/
+coverage/
+.aistudio/
+.DS_Store
+Thumbs.db
+*.log
+.env*
+!.env.example
+.vscode/
+.idea/
